@@ -1,0 +1,28 @@
+column,description,source
+year,Calendar year,All sources
+state / state_abbr / state_fips,"State name, USPS code, FIPS code (50 states + DC)",Derived
+region,"Census region (Northeast, Midwest, South, West)",U.S. Census Bureau
+crc_cases,"New invasive colon/rectum cancer cases, all ages",CDC WONDER USCS D205
+population,State population used as WONDER denominator,CDC WONDER USCS D205
+crc_age_adj_rate,"Age-adjusted CRC incidence per 100,000 (2000 US standard)",CDC WONDER USCS D205
+crc_ci_low / crc_ci_high / crc_rate_se,95% CI and standard error of the age-adjusted rate,CDC WONDER USCS D205
+crc_crude_rate,"Crude CRC incidence per 100,000, all ages",CDC WONDER USCS D205
+crc_early_cases,"New CRC cases, ages 20-49",CDC WONDER USCS D205
+crc_early_population,Population ages 20-49,CDC WONDER USCS D205
+crc_early_rate,"Crude CRC incidence per 100,000, ages 20-49 (MODEL OUTCOME)",CDC WONDER USCS D205
+hospitals_sid,Hospitals participating in the HCUP SID (missing if state not in SID),HCUP SID file composition
+source,"HCUP source of hospitals_sid (HTML table 1999-2010, PDF report 2011-2020)",HCUP
+hospitals_per100k,"hospitals_sid / population x 100,000",Derived
+smoking_pct,"Adults who currently smoke, crude %",CDC BRFSS
+obesity_pct,"Adults with BMI >= 30, crude %",CDC BRFSS
+uninsured_pct,"Adults without health insurance, crude %",CDC BRFSS
+red_meat_lb_pc,"National red meat availability, lb/person/year (carcass weight)",USDA ERS
+poultry_lb_pc,"National poultry availability, lb/person/year (carcass weight)",USDA ERS
+total_meat_lb_pc,"National red meat + poultry availability, lb/person/year",USDA ERS
+red_meat_lagK / poultry_lagK,"Availability K = 5, 10, 15, 20 years earlier",Derived
+log_population,Natural log of state population,Derived
+crc_rate_baseline / crc_rate_change,State's first observed age-adjusted rate and change from it,Derived
+crc_early_rate_baseline,State's first observed ages 20-49 rate (usually 1999),Derived
+crc_early_change,crc_early_rate - crc_early_rate_baseline,Derived
+is_baseline_year,True for the year that defines the state's baseline (excluded from models),Derived
+hospitals_per100k_baseline / _change,First observed hospital density and change from it,Derived

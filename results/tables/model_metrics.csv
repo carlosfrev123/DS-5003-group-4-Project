@@ -1,0 +1,25 @@
+model,validation,r2,mae,n
+Linear regression (OLS),5-fold GroupKFold (by state),0.4995,1.0588,1061
+Linear regression (OLS),Temporal holdout 2017-2019,0.2896,1.1627,153
+Linear regression (OLS),Temporal holdout 2020,-0.0784,1.3394,51
+Linear regression (OLS),Temporal holdout 2017-2020,0.0845,1.3069,204
+Ridge regression,5-fold GroupKFold (by state),0.5016,1.0558,1061
+Ridge regression,Temporal holdout 2017-2019,0.3171,1.1372,153
+Ridge regression,Temporal holdout 2020,-0.0725,1.3331,51
+Ridge regression,Temporal holdout 2017-2020,0.1231,1.2757,204
+GAM (penalized splines),5-fold GroupKFold (by state),0.4766,1.0793,1061
+GAM (penalized splines),Temporal holdout 2017-2019,0.4099,1.0501,153
+GAM (penalized splines),Temporal holdout 2020,0.1022,1.1706,51
+GAM (penalized splines),Temporal holdout 2017-2020,0.3326,1.0857,204
+Random forest,5-fold GroupKFold (by state),0.477,1.0887,1061
+Random forest,Temporal holdout 2017-2019,0.4439,1.0584,153
+Random forest,Temporal holdout 2020,0.1154,1.2263,51
+Random forest,Temporal holdout 2017-2020,0.3449,1.1251,204
+Histogram gradient boosting,5-fold GroupKFold (by state),0.4832,1.066,1061
+Histogram gradient boosting,Temporal holdout 2017-2019,0.4745,1.0294,153
+Histogram gradient boosting,Temporal holdout 2020,0.2763,1.1248,51
+Histogram gradient boosting,Temporal holdout 2017-2020,0.3879,1.0866,204
+XGBoost (tuned),5-fold GroupKFold (by state),0.5054,1.0421,1061
+XGBoost (tuned),Temporal holdout 2017-2019,0.4687,1.029,153
+XGBoost (tuned),Temporal holdout 2020,0.2734,1.1262,51
+XGBoost (tuned),Temporal holdout 2017-2020,0.3888,1.0728,204

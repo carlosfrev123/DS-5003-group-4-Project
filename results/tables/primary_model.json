@@ -1,0 +1,10 @@
+{
+  "primary_model": "XGBoost (tuned)",
+  "rule": "best mean R2 across 5-fold GroupKFold (by state) and temporal holdout 2017-2019",
+  "n_rows": 1061,
+  "n_states": 51,
+  "years": [
+    2000,
+    2020
+  ]
+}

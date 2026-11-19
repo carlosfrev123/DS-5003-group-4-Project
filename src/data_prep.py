@@ -1,29 +1,34 @@
 """
-Data preparation for the DS 5003 group project:
+Step 1 - Data preparation.
+
 Red meat availability, hospital capacity, and colorectal cancer incidence
 in the United States, 1999-2020.
 
-The functions in this module read ONLY from ``original_datasets/`` and write
-derived files to ``outputs/cleaned/`` and ``outputs/interim/``.  Raw inputs are never
+Reads ONLY from ``data/raw/`` and writes derived files to ``data/interim/``
+(text extracted from the HCUP PDFs) and ``data/processed/`` (tidy CSVs, the
+state-year analysis panel and a data dictionary).  Raw inputs are never
 modified.
+
+Run:  python src/data_prep.py
 """
 
 from __future__ import annotations
 
 import json
 import re
+import shutil
+import subprocess
+import sys
 from html.parser import HTMLParser
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-ROOT = Path(__file__).resolve().parents[1]
-RAW = ROOT / "original_datasets"
-CLEAN = ROOT / "outputs" / "cleaned"
-INTERIM = ROOT / "outputs" / "interim"
-CLEAN.mkdir(parents=True, exist_ok=True)
-INTERIM.mkdir(parents=True, exist_ok=True)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from config import INTERIM, PROCESSED, RAW, ROOT  # noqa: E402
+
+CLEAN = PROCESSED
 
 # ---------------------------------------------------------------------------
 # Reference tables
@@ -120,7 +125,7 @@ def _wonder_rows(path: Path) -> list[str]:
 
 def parse_crc_state_year(path: Path | None = None) -> pd.DataFrame:
     """State-year colorectal cancer counts, populations and rates (all ages)."""
-    path = path or RAW / "CDC_cancer" / "wonder_state_year_1999_2020.xml"
+    path = path or RAW / "cdc_wonder" / "wonder_state_year_1999_2020.xml"
     records = []
     for row in _wonder_rows(path):
         cells = _xml_cells(row)
@@ -158,7 +163,7 @@ def parse_crc_state_year(path: Path | None = None) -> pd.DataFrame:
 
 def parse_crc_national() -> pd.DataFrame:
     """National colorectal cancer totals by year (from the same WONDER export)."""
-    path = RAW / "CDC_cancer" / "wonder_state_year_1999_2020.xml"
+    path = RAW / "cdc_wonder" / "wonder_state_year_1999_2020.xml"
     records = []
     for row in _wonder_rows(path):
         if 'c="1"' not in row:
@@ -181,7 +186,7 @@ def parse_crc_national() -> pd.DataFrame:
 
 def parse_crc_state_early(path: Path | None = None) -> pd.DataFrame:
     """State-year colorectal cancer counts for adults aged 20-49 (early-onset)."""
-    path = path or RAW / "CDC_cancer" / "wonder_state_early_1999_2020.xml"
+    path = path or RAW / "cdc_wonder" / "wonder_state_early_1999_2020.xml"
     records = []
     for row in _wonder_rows(path):
         cells = _xml_cells(row)
@@ -208,7 +213,7 @@ def parse_crc_state_early(path: Path | None = None) -> pd.DataFrame:
 
 def parse_crc_national_age(path: Path | None = None) -> tuple[pd.DataFrame, pd.DataFrame]:
     """National CRC counts by year and 5-year age group, plus aggregated bands."""
-    path = path or RAW / "CDC_cancer" / "wonder_national_age_1999_2020.xml"
+    path = path or RAW / "cdc_wonder" / "wonder_national_age_1999_2020.xml"
     records = []
     for row in _wonder_rows(path):
         cells = _xml_cells(row)
@@ -332,7 +337,7 @@ class _HCUPTableParser(HTMLParser):
 
 
 def parse_hcup_html(path: Path | None = None) -> pd.DataFrame:
-    path = path or RAW / "HCUP_SID" / "raw" / "siddist_hospital.html"
+    path = path or RAW / "hcup_sid" / "siddist_hospital.html"
     parser = _HCUPTableParser()
     parser.feed(path.read_text(encoding="utf-8", errors="ignore"))
     records = []
@@ -363,6 +368,38 @@ def parse_hcup_html(path: Path | None = None) -> pd.DataFrame:
                 }
             )
     return pd.DataFrame(records)
+
+
+def extract_hcup_pdf_text(force: bool = False) -> Path:
+    """Convert the HCUP PDF reports (2011-2020) to layout-preserving text.
+
+    Uses Ghostscript's ``txtwrite`` device (``gs``).  Pre-extracted copies are
+    shipped in ``data/interim/hcup_text/`` so the pipeline still runs when
+    Ghostscript is not installed; with Ghostscript available the text is
+    regenerated from the raw PDFs.
+    """
+    out_dir = INTERIM / "hcup_text"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    gs = shutil.which("gs") or shutil.which("gswin64c")
+    if gs is None:
+        missing = [y for y in range(2011, 2021) if not (out_dir / f"{y}.txt").exists()]
+        if missing:
+            raise RuntimeError(
+                f"Ghostscript not found and no extracted text for {missing}. "
+                "Install Ghostscript (e.g. `brew install ghostscript`)."
+            )
+        print("Ghostscript not found; using pre-extracted HCUP text in data/interim/hcup_text/")
+        return out_dir
+    for year in range(2011, 2021):
+        target = out_dir / f"{year}.txt"
+        if target.exists() and not force:
+            continue
+        subprocess.run(
+            [gs, "-q", "-dNOPAUSE", "-dBATCH", "-sDEVICE=txtwrite",
+             f"-sOutputFile={target}", str(RAW / "hcup_sid" / f"{year}.pdf")],
+            check=True,
+        )
+    return out_dir
 
 
 def parse_hcup_pdfs(text_dir: Path | None = None) -> pd.DataFrame:
@@ -415,7 +452,7 @@ def build_hcup() -> pd.DataFrame:
 def load_brfss() -> pd.DataFrame:
     frames = []
     for name in ["brfss_dttw-5yxu.json", "brfss_y4ft-s73h.json"]:
-        path = RAW / "CDC_BRFSS" / name
+        path = RAW / "brfss" / name
         frames.append(pd.DataFrame(json.loads(path.read_text())))
     df = pd.concat(frames, ignore_index=True)
     df["year"] = pd.to_numeric(df.year, errors="coerce")
@@ -455,7 +492,7 @@ def build_brfss_panel() -> pd.DataFrame:
 # USDA ERS meat availability
 # ---------------------------------------------------------------------------
 def build_meat() -> pd.DataFrame:
-    path = RAW / "USDA_meat" / "mtpcc.csv"
+    path = RAW / "usda" / "mtpcc.csv"
     df = pd.read_csv(path)
     df = df[df.Commodity == "Red meat and poultry (carcass weight): Per capita availability"]
     wide = df.pivot_table(index="Year", columns="Attribute", values="Value", aggfunc="first")
@@ -526,6 +563,14 @@ def build_panel() -> pd.DataFrame:
     )
     panel = panel.merge(early_baseline, on="state_abbr", how="left")
     panel["crc_early_change"] = panel.crc_early_rate - panel.crc_early_rate_baseline
+    # The baseline year's outcome IS the baseline feature, so that row must not
+    # be used for modeling (it would leak the target into the predictors).
+    first_early_year = (
+        panel.dropna(subset=["crc_early_rate"]).groupby("state_abbr").year.min().rename("_first_early_year")
+    )
+    panel = panel.merge(first_early_year, on="state_abbr", how="left")
+    panel["is_baseline_year"] = panel.year == panel._first_early_year
+    panel = panel.drop(columns="_first_early_year")
 
     # Change in hospital density relative to the state's first observed year.
     first_hosp = (
@@ -541,7 +586,51 @@ def build_panel() -> pd.DataFrame:
     return panel.sort_values(["state_abbr", "year"]).reset_index(drop=True)
 
 
+DATA_DICTIONARY = [
+    ("year", "Calendar year", "All sources"),
+    ("state / state_abbr / state_fips", "State name, USPS code, FIPS code (50 states + DC)", "Derived"),
+    ("region", "Census region (Northeast, Midwest, South, West)", "U.S. Census Bureau"),
+    ("crc_cases", "New invasive colon/rectum cancer cases, all ages", "CDC WONDER USCS D205"),
+    ("population", "State population used as WONDER denominator", "CDC WONDER USCS D205"),
+    ("crc_age_adj_rate", "Age-adjusted CRC incidence per 100,000 (2000 US standard)", "CDC WONDER USCS D205"),
+    ("crc_ci_low / crc_ci_high / crc_rate_se", "95% CI and standard error of the age-adjusted rate", "CDC WONDER USCS D205"),
+    ("crc_crude_rate", "Crude CRC incidence per 100,000, all ages", "CDC WONDER USCS D205"),
+    ("crc_early_cases", "New CRC cases, ages 20-49", "CDC WONDER USCS D205"),
+    ("crc_early_population", "Population ages 20-49", "CDC WONDER USCS D205"),
+    ("crc_early_rate", "Crude CRC incidence per 100,000, ages 20-49 (MODEL OUTCOME)", "CDC WONDER USCS D205"),
+    ("hospitals_sid", "Hospitals participating in the HCUP SID (missing if state not in SID)", "HCUP SID file composition"),
+    ("source", "HCUP source of hospitals_sid (HTML table 1999-2010, PDF report 2011-2020)", "HCUP"),
+    ("hospitals_per100k", "hospitals_sid / population x 100,000", "Derived"),
+    ("smoking_pct", "Adults who currently smoke, crude %", "CDC BRFSS"),
+    ("obesity_pct", "Adults with BMI >= 30, crude %", "CDC BRFSS"),
+    ("uninsured_pct", "Adults without health insurance, crude %", "CDC BRFSS"),
+    ("red_meat_lb_pc", "National red meat availability, lb/person/year (carcass weight)", "USDA ERS"),
+    ("poultry_lb_pc", "National poultry availability, lb/person/year (carcass weight)", "USDA ERS"),
+    ("total_meat_lb_pc", "National red meat + poultry availability, lb/person/year", "USDA ERS"),
+    ("red_meat_lagK / poultry_lagK", "Availability K = 5, 10, 15, 20 years earlier", "Derived"),
+    ("log_population", "Natural log of state population", "Derived"),
+    ("crc_rate_baseline / crc_rate_change", "State's first observed age-adjusted rate and change from it", "Derived"),
+    ("crc_early_rate_baseline", "State's first observed ages 20-49 rate (usually 1999)", "Derived"),
+    ("crc_early_change", "crc_early_rate - crc_early_rate_baseline", "Derived"),
+    ("is_baseline_year", "True for the year that defines the state's baseline (excluded from models)", "Derived"),
+    ("hospitals_per100k_baseline / _change", "First observed hospital density and change from it", "Derived"),
+]
+
+
+def validate(crc: pd.DataFrame, early: pd.DataFrame, nat: pd.DataFrame, panel: pd.DataFrame) -> None:
+    """Internal-consistency checks; raise if any fails."""
+    recomputed = crc.crc_cases / crc.population * 100_000
+    assert (recomputed - crc.crc_crude_rate).abs().max() < 0.1, "crude rate mismatch"
+    chk = early.merge(crc[["year", "state_abbr", "crc_cases"]], on=["year", "state_abbr"])
+    assert (chk.crc_early_cases <= chk.crc_cases).all(), "early-onset cases exceed all-age cases"
+    assert panel.duplicated(["state_abbr", "year"]).sum() == 0, "duplicate state-years"
+    assert panel.state_abbr.nunique() == 51, "expected 50 states + DC"
+    assert 40 < nat.crc_age_adj_rate.iloc[0] < 70, "implausible national rate"
+    print("Validation checks passed.")
+
+
 def main() -> None:
+    extract_hcup_pdf_text()
     crc_state = parse_crc_state_year()
     crc_early = parse_crc_state_early()
     crc_nat = parse_crc_national()
@@ -550,6 +639,7 @@ def main() -> None:
     brfss = build_brfss_panel()
     meat = build_meat()
     panel = build_panel()
+    validate(crc_state, crc_early, crc_nat, panel)
 
     crc_state.to_csv(CLEAN / "crc_state_year_1999_2020.csv", index=False)
     crc_early.to_csv(CLEAN / "crc_state_early_1999_2020.csv", index=False)
@@ -560,6 +650,9 @@ def main() -> None:
     brfss.to_csv(CLEAN / "brfss_state_covariates_1999_2020.csv", index=False)
     meat.to_csv(CLEAN / "usda_meat_per_capita_1909_2021.csv", index=False)
     panel.to_csv(CLEAN / "analysis_panel_1999_2020.csv", index=False)
+    pd.DataFrame(DATA_DICTIONARY, columns=["column", "description", "source"]).to_csv(
+        CLEAN / "data_dictionary.csv", index=False
+    )
 
     ranking = (
         panel.sort_values("year")
@@ -585,7 +678,7 @@ def main() -> None:
     print(f"HCUP state-year rows: {len(hcup):,} ({hcup.state_abbr.nunique()} states)")
     print(f"BRFSS rows: {len(brfss):,}")
     print(f"Panel rows: {len(panel):,}")
-    print(panel[["crc_age_adj_rate", "hospitals_per100k", "smoking_pct", "obesity_pct", "uninsured_pct", "red_meat_lb_pc"]].describe().round(2))
+    print(f"Wrote cleaned files to {CLEAN.relative_to(ROOT)}/")
 
 
 if __name__ == "__main__":

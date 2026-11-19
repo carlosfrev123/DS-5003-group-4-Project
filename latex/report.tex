@@ -1,0 +1,414 @@
+\documentclass[10pt]{article}
+
+%                          
+% Packages
+%                          
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{newtxtext,newtxmath}           % Times-style text and math
+\usepackage[letterpaper,margin=0.7in,top=0.65in,bottom=0.7in]{geometry}
+\usepackage{graphicx}                     % Required for inserting images
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{enumitem}
+\usepackage[font=footnotesize,labelfont=bf,skip=3pt]{caption}
+\usepackage{titlesec}
+\usepackage{fancyhdr}
+\usepackage[most]{tcolorbox}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+%                          
+% Style
+%                          
+\definecolor{navy}{HTML}{1F4E79}
+\definecolor{accent}{HTML}{B03A2E}
+\definecolor{wash}{HTML}{F4F6F7}
+\definecolor{muted}{HTML}{5D6D7E}
+
+\titleformat{\section}{\large\bfseries\sffamily\color{navy}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries\sffamily\color{navy}}{\thesubsection}{0.6em}{}
+\titlespacing*{\section}{0pt}{8pt}{3pt}
+\titlespacing*{\subsection}{0pt}{6pt}{2pt}
+
+\setlength{\parskip}{3pt}
+\setlength{\parindent}{0pt}
+\setlist{itemsep=1pt,topsep=2pt,leftmargin=14pt}
+\setlength{\textfloatsep}{6pt}
+\setlength{\floatsep}{6pt}
+\setlength{\intextsep}{5pt}
+
+% Page numbers on every page, including the cover
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[L]{\footnotesize\color{muted}DS 5003 $\cdot$ Group 4}
+\fancyfoot[R]{\footnotesize\color{muted}Page \thepage\ of 6}
+
+% Shaded callout box
+\newtcolorbox{callout}[1]{enhanced, breakable, colback=wash, colframe=accent,
+  boxrule=0pt, leftrule=2.5pt, arc=0pt, left=6pt, right=6pt, top=3pt, bottom=3pt,
+  fontupper=\small, before skip=5pt, after skip=5pt,
+  title={\scriptsize\bfseries\sffamily\MakeUppercase{#1}}, coltitle=accent,
+  colbacktitle=wash, attach title to upper={\par\smallskip}}
+
+\newcommand{\Rsq}{R\textsuperscript{2}}
+
+%                          
+\title{Meat, Hospitals, and Colorectal Cancer}
+\author{Carlos Revilla, Michael Awad, Paul Daniel Miranda}
+\date{November 2026}
+
+\begin{document}
+
+% ============================== COVER (page 1) ==============================
+\thispagestyle{fancy}
+\begin{center}
+  {\sffamily\small\bfseries\color{accent}DS 5003 $\cdot$ Healthcare Data Science $\cdot$ Course Project}\\[8pt]
+  {\sffamily\Huge\bfseries\color{navy}Meat, Hospitals, and Colorectal Cancer}\\[6pt]
+  {\large\color{muted}What 22 years of U.S.\ data do, and do not tell us about diet, cancer,\\ and health-system capacity}\\[12pt]
+  {\sffamily\bfseries Group 4}\\[2pt]
+  Carlos Revilla \quad$\cdot$\quad Michael Awad \quad$\cdot$\quad Paul Daniel Miranda\\[2pt]
+  {\small University of Virginia, School of Data Science \quad$\cdot$\quad November 2026}
+\end{center}
+
+\vspace{6pt}
+\begin{tcolorbox}[colback=wash, colframe=navy, boxrule=0pt, leftrule=2.5pt, arc=0pt, left=6pt]
+  {\scriptsize\bfseries\sffamily\color{muted}TARGET AUDIENCE}\\
+  \textbf{Director, Division of Cancer Prevention and Control, Centers for Disease Control and Prevention (CDC)}\\
+  A decision-maker who can direct national surveillance, screening, and prevention resources toward the populations
+  and places where colorectal cancer burden is changing fastest.
+\end{tcolorbox}
+
+\vspace{4pt}
+{\sffamily\bfseries\color{navy}Executive Summary (Bottom Line Up Front)}
+\par\vspace{2pt}
+\textbf{Between 1999 and 2020, age-adjusted colorectal cancer (CRC) incidence in the United States fell 40\%, while
+per capita red meat availability fell only 9\%.} The aggregate data therefore do not support a simple ``more meat,
+more colon cancer'' narrative. The burden is shifting, not disappearing: CRC incidence among adults aged 20--49 rose
+35\%, and it rose in 48 of 51 states.
+
+We compared six models, from linear regression to tuned XGBoost. All explain about half of the variation in
+early-onset CRC across states they have never seen (\Rsq{} 0.48--0.51). The primary model, tuned XGBoost, reaches
+\Rsq{} = 0.51 on unseen states and 0.47 on 2017--2019, with a typical error of about 1 case per 100,000. Adult
+obesity, baseline burden, and the secular trend carry about 80\% of its predictive signal. Removing meat availability
+changes \Rsq{} by at most 0.015, and hospital supply adds no predictive value.
+
+\textbf{We recommend} treating early-onset CRC as a distinct surveillance and screening priority, investing in
+obesity and smoking prevention, and not using national meat-availability trends as an early-warning signal. The
+absence of state-level dietary and screening data is a material surveillance gap.
+
+\vspace{8pt}
+\begin{center}
+\renewcommand{\arraystretch}{1.1}
+\begin{tabularx}{\textwidth}{@{}>{\centering\arraybackslash}X>{\centering\arraybackslash}X>{\centering\arraybackslash}X@{}}
+  {\sffamily\LARGE\bfseries\color{navy}$-$40\%} & {\sffamily\LARGE\bfseries\color{navy}+35\%} & {\sffamily\LARGE\bfseries\color{navy}$<$1\%} \\
+  {\small\color{muted}Overall CRC incidence, 1999--2020} & {\small\color{muted}Early-onset CRC, ages 20--49} & {\small\color{muted}Model importance of red meat availability} \\
+\end{tabularx}
+\end{center}
+
+\vspace{4pt}
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}XXX@{}}
+  \toprule
+  \textbf{Panel} & \textbf{Data} & \textbf{Model} \\
+  50 states + DC, 1999--2020; 1,116 state-years & 5 federal sources: CDC WONDER, USDA ERS, HCUP SID, BRFSS, Census
+  & Tuned XGBoost vs.\ 5 comparators; unseen-state and future-year validation \\
+  \bottomrule
+\end{tabularx}
+\end{center}
+
+\newpage
+% ============================== 1. PROBLEM AND DATA ==============================
+\section{Problem and Data}
+
+CRC is the second leading cause of cancer death in the United States. The American Cancer Society projected 153,020
+new cases and 52,550 deaths in 2023, including 19,550 cases and 3,750 deaths among people younger than 50~[1]. Two
+facts motivate this project. First, red and processed meat are plausible CRC risk factors: the International Agency
+for Research on Cancer (IARC) classifies processed meat as Group~1 and red meat as Group~2A, and the evidence
+reviewed suggested roughly 17--18\% higher CRC risk per 100\,g/day of red meat or 50\,g/day of processed meat~[2].
+Second, the U.S.\ public-health story is dominated by a long decline in CRC incidence, attributed largely to
+screening and polyp removal. Both facts can be true, but they imply different decisions. A decision-maker needs to
+know whether population changes in meat availability are a useful signal for CRC burden, and where the remaining
+burden is concentrated.
+
+\begin{tcolorbox}[colback=white, colframe=black!15, boxrule=0.5pt, arc=0pt, left=5pt, top=2pt, bottom=2pt]
+  {\scriptsize\bfseries\sffamily\color{navy}RESEARCH QUESTIONS}
+  \begin{enumerate}[leftmargin=14pt, topsep=1pt]
+    \item How did U.S.\ red meat availability and CRC incidence co-evolve from 1999 to 2020, overall and by age group?
+    \item After accounting for a state's baseline burden, behavioral risk factors, and hospital supply, does meat
+          availability predict state-level early-onset CRC?
+    \item Can a model identify the states where early-onset burden is rising fastest, so that screening and
+          prevention resources can be targeted?
+  \end{enumerate}
+\end{tcolorbox}
+
+\textbf{Scope.} We study the 50 states and the District of Columbia from 1999 to 2020. The design is an ecological
+state-year panel: we observe populations, not individuals. That suits national trend and geographic targeting
+questions, but it cannot identify the causal effect of diet on an individual's cancer risk (Section~5).
+
+\subsection{Data and measures}
+
+\begin{table}[!htbp]
+\centering
+\caption{Data sources and their role in the analysis}
+\footnotesize
+\renewcommand{\arraystretch}{1.12}
+\begin{tabularx}{\textwidth}{@{}p{2.6cm}Xp{2.7cm}p{1.6cm}p{3.6cm}@{}}
+  \toprule
+  \textbf{Source} & \textbf{What we used} & \textbf{Coverage} & \textbf{Role} & \textbf{Key limitation} \\
+  \midrule
+  CDC WONDER U.S.\ Cancer Statistics~[4] & CRC cases, population, crude and age-adjusted incidence per 100,000 (2000 U.S.\
+  standard); state-year counts for ages 20--49 & 1999--2020; 51 states; 1,116 state-years & Outcomes & Registry-based;
+  2020 diagnosis disruption; no individual risk factors \\
+  USDA ERS Food Availability~[5] & Red meat and poultry per capita availability, carcass weight (lb/person/year) &
+  1909--2021; national & Exposure & Disappearance, not intake; no state variation \\
+  HCUP State Inpatient Databases~[6] & Hospitals participating in the SID; hospitals per 100,000 residents &
+  1999--2020; 36 states; 583 state-years & Hospital supply & Unbalanced; 15 states never participate \\
+  CDC BRFSS~[7] & Adult current smoking, adult obesity, lack of health insurance (crude \%) & 1999--2020; 51 states &
+  Covariates & Self-report; 2011 weighting change \\
+  U.S.\ Census Bureau & Census region classification & 51 states & Covariate &   \\
+  \bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Measures.} The all-ages outcome is the age-adjusted CRC incidence rate. Because age adjustment within a
+narrow band is not meaningful, the early-onset outcome is the crude CRC rate among adults aged 20--49. The exposure
+is national per capita red meat availability, with poultry as a comparator. Hospital supply is SID hospitals per
+100,000 residents. Smoking, obesity, and uninsurance come from BRFSS and are treated as state-level context, not as
+individual confounders.
+
+\textbf{Construction and validation.} \emph{Cancer:} WONDER queries for colon/rectum (21041--21052), 1999--2020, by
+state and year, age-adjusted to the 2000 U.S.\ standard, plus a second query for ages 20--49. \emph{Hospitals:} HCUP
+HTML (1997--2010) and PDFs (2011--2020) parsed into one state-year file. \emph{Behaviors:} BRFSS crude prevalence with
+harmonized question IDs. \emph{Checks:} rates recomputed (maximum error 0.005 per 100,000), early-onset counts never
+exceed all-age counts, and raw files are checksummed. The full pipeline rebuilds from raw data with one command.
+
+% ============================== 2. NATIONAL TRENDS ==============================
+\section{National Trends: The Aggregate Data Do Not Fit the Simple Story}
+
+Red meat availability fell from 165.9 to 151.2\,lb per person per year between 1999 and 2020 ($-9\%$), while
+poultry rose from 106.5 to 128.5\,lb ($+21\%$). Over the same period, age-adjusted CRC incidence fell from 56.0 to
+33.8 per 100,000 ($-40\%$), and the early-onset rate rose from 9.6 to 12.9 per 100,000 ($+35\%$). The level
+correlation between red meat and overall CRC is $r = 0.85$, but only because both series decline over time; the
+correlation of year-over-year changes is just $r = 0.13$. Early-onset CRC is negatively correlated with red meat in
+levels ($r = -0.66$) and only weakly positive in changes ($r = 0.29$).
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_national_trends.png}
+  \caption{(a) Per capita red meat and poultry availability, 1999--2020 (carcass weight). (b) CRC incidence and red
+  meat availability indexed to 1999 = 100. Overall CRC falls much faster than red meat, while early-onset CRC moves
+  in the opposite direction.}
+\end{figure}
+
+\subsection{Age is the fault line}
+CRC is overwhelmingly a disease of older adults, but the age-specific trends diverge sharply. The 65+ rate fell 55\%
+(307.0 to 137.5 per 100,000), the 50--64 rate fell 23\% (85.3 to 65.4), and the 20--49 rate rose 35\% (9.6 to 12.9).
+A single all-ages rate hides the only segment that is getting worse. The 2020 values are depressed by pandemic-related
+diagnostic disruption; the 2019 values show the same pattern (overall $-32\%$, early-onset $+39\%$).
+
+\begin{minipage}[t]{0.56\textwidth}
+  \vspace{0pt}
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig2_age_specific.png}
+  \captionof{figure}{CRC incidence by age band, 1999--2020 (log scale). The shaded 2020 bar marks pandemic
+  disruption.}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.41\textwidth}
+  \vspace{0pt}
+  \centering
+  \captionof{table}{Key indicators, 1999--2020}
+  \footnotesize
+  \setlength{\tabcolsep}{3pt}
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    Indicator & 1999 & 2019 & 2020 & Change \\
+    \midrule
+    Red meat (lb/person/yr) & 165.9 & 151.2 & 151.2 & $-8.9\%$ \\
+    Poultry (lb/person/yr)  & 106.5 & 127.3 & 128.5 & $+20.6\%$ \\
+    CRC, all ages$^a$       & 56.0  & 37.9  & 33.8  & $-39.6\%$ \\
+    CRC, ages 20--49$^b$    & 9.6   & 13.3  & 12.9  & $+34.7\%$ \\
+    CRC, ages 50--64$^b$    & 85.3  & 73.8  & 65.4  & $-23.3\%$ \\
+    CRC, ages 65+$^b$       & 307.0 & 158.2 & 137.5 & $-55.2\%$ \\
+    \bottomrule
+  \end{tabular}\\[2pt]
+  {\scriptsize\raggedright $^a$Age-adjusted per 100,000 (2000 U.S.\ standard). $^b$Crude per 100,000.
+  Source: CDC WONDER; USDA ERS.\par}
+\end{minipage}
+
+\begin{callout}{The analytic trap}
+  National meat and CRC series share a downward trend, so they look strongly correlated in levels. They are not
+  strongly correlated in year-to-year changes. Any analysis that regresses CRC on meat without age stratification or
+  a time term will confuse a shared secular trend with a diet effect.
+\end{callout}
+
+% ============================== 3. GEOGRAPHY AND HOSPITALS ==============================
+\section{Geography and Hospital Capacity}
+
+The national increase is not driven by a few outlier states. Early-onset CRC rose in 48 of 51 states between each
+state's first and last observed year. The mean state increase was +3.6 per 100,000, with the largest increases in
+Wyoming (+8.4), South Dakota (+8.3), New Hampshire (+7.5), Idaho (+6.6), and Utah (+6.5). Only Vermont ($-2.8$),
+Mississippi ($-0.3$), and Delaware (0.0) did not rise. The geography does not line up neatly with hospital density or
+region; it is more consistent with differences in risk-factor prevalence, screening uptake, and birth-cohort
+effects~[9].
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.94\textwidth]{figures/fig3_states_hospitals.png}
+  \caption{(a) Change in early-onset CRC rate for the 12 largest increases and the 8 smallest changes (per 100,000
+  adults aged 20--49); the dashed line is the mean state change. (b) Distribution of hospitals per 100,000 residents
+  among SID-reporting states; box = interquartile range, line = median.}
+\end{figure}
+
+\subsection{Hospital capacity: flat per capita, weak association}
+The HCUP SID provides 583 state-year observations across 36 states. Reporting grows from 16 states in 1999 to 35 in
+2020, so the raw median hospital density rises partly because the mix of reporting states changes. Within states, the
+median state saw a 5.4\% \emph{decline} in hospitals per 100,000 residents (range $-25\%$ to $+80\%$). Change in
+hospital density is unrelated to change in overall CRC incidence (Spearman $\rho = -0.04$) and only weakly related to
+change in early-onset CRC ($\rho = 0.22$, $p = 0.22$, 32 states). Adding hospital density to the model does not
+improve it (Section~4). Hospital counts are also a crude proxy: what matters for CRC is endoscopic capacity and
+screening access. Fifteen states, including Texas, Illinois, Ohio, and Pennsylvania, never appear in the SID.
+
+\begin{callout}{What this means for targeting}
+  A state's early-onset trend is not a simple function of how many hospitals it has. Targeting should be based on
+  observed burden and risk-factor prevalence, with local screening and endoscopy capacity validated separately.
+\end{callout}
+
+% ============================== 4. MODEL ==============================
+\section{Predictive Model: Half of State Variation Is Predictable; Meat Adds Nothing}
+
+\textbf{Approach.} Six models share the same features and validation: ordinary least squares (OLS), Ridge regression,
+a generalized additive model (GAM, penalized splines), random forest, histogram gradient boosting (HGB), and XGBoost
+tuned by nested cross-validation. The outcome is the state-year early-onset CRC rate. Features are year, the state's
+baseline early-onset rate, red meat and poultry availability, smoking, obesity, uninsured rate, log population, and
+Census region. Each state's baseline year is dropped so the baseline is always an earlier observation, never the
+outcome itself. We validate with \textbf{5-fold GroupKFold by state} (can the model generalize to states it has never
+seen?) and \textbf{temporal holdouts} (train $\le$2016, test 2017--19 and 2017--20; train $\le$2019, test 2020). All
+preprocessing is fit inside training folds. The rule for choosing the primary model was fixed in advance: best mean
+\Rsq{} across unseen states and 2017--19.
+
+\begin{table}[!htbp]
+\centering
+\caption{Model performance (\Rsq{}; MAE in cases per 100,000)}
+\footnotesize
+\begin{tabular}{@{}lrrrrr@{}}
+  \toprule
+  Model & Unseen states \Rsq{} & Unseen states MAE & 2017--19 \Rsq{} & 2017--20 \Rsq{} & 2020 \Rsq{} \\
+  \midrule
+  Linear regression (OLS)     & 0.500 & 1.06 & 0.290 & 0.085 & $-0.078$ \\
+  Ridge regression            & 0.502 & 1.06 & 0.317 & 0.123 & $-0.072$ \\
+  GAM (penalized splines)     & 0.477 & 1.08 & 0.410 & 0.333 & 0.102 \\
+  Random forest               & 0.477 & 1.09 & 0.444 & 0.345 & 0.115 \\
+  Histogram gradient boosting & 0.483 & 1.07 & 0.475 & 0.388 & 0.276 \\
+  \textbf{XGBoost (tuned)   primary} & \textbf{0.505} & \textbf{1.04} & \textbf{0.469} & \textbf{0.389} & \textbf{0.273} \\
+  \bottomrule
+\end{tabular}\\[2pt]
+{\scriptsize Outcome: crude CRC rate, ages 20--49 (mean 11.8, SD 2.0 per 100,000; $n$ = 1,061 state-years,
+2000--2020). 2020 is reported separately because pandemic disruption depressed diagnoses.\par}
+\end{table}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.9\textwidth]{figures/fig4_model.png}
+  \caption{(a) Out-of-sample permutation importance for XGBoost: the drop in \Rsq{} on held-out states when a feature
+  is shuffled; meat variables in orange. (b) Observed vs.\ predicted rates in the 2017--2020 holdout; the dashed line
+  is perfect prediction.}
+\end{figure}
+
+\textbf{How accurate is it?} All six models fall within 0.03 \Rsq{} of each other on unseen states, so the conclusions
+do not hinge on the algorithm. A typical error is about 1 case per 100,000, roughly 9\% of the mean rate. Forecasting
+separates the models. The linear models extend the 2000--2016 slope: OLS overpredicts every holdout year (mean
+13.6--14.5 predicted vs.\ 13.1--13.4 observed). The tree models hold up better, but they cannot extrapolate time, and
+their predictions are pulled toward the middle, so they underpredict the highest-burden states (Figure~4b).
+
+\textbf{What drives the predictions.} Obesity (29\% of importance), baseline burden (27\%), and year (24\%) carry
+about 80\% of the signal; smoking and region add 7\% and 6\%. Red meat contributes less than 1\%. Removing both meat
+variables changes \Rsq{} by $-0.004$ (unseen states) and $-0.015$ (2017--19), whereas removing the baseline costs
+0.025 and 0.059. Adding hospital density (36 SID states) changes \Rsq{} by $-0.005$ and $+0.013$. OLS coefficients
+with state-clustered standard errors tell the same story. Per 1 SD: obesity $+0.51$ (95\% CI 0.24 to 0.78), smoking
+$+0.45$ (0.29 to 0.61), baseline $+0.56$ (0.18 to 0.95), and red meat $+0.07$ ($-0.16$ to 0.29; $p = 0.57$).
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=0.9\textwidth]{figures/fig6_ablation.png}
+  \caption{Change in XGBoost \Rsq{} when meat availability or the state baseline rate is removed, or hospital density
+  is added (36 SID states only). Meat and hospital supply change accuracy by less than 0.03 \Rsq{}.}
+\end{figure}
+
+\textbf{Why meat cannot be identified here.} Meat availability is a single national series, so in a state-year panel
+it moves only with the year (OLS variance inflation factors: red meat 8.1, year 21.4). That trend also absorbs
+national screening changes. Low meat importance is therefore a statement about \emph{predictive usefulness at the
+population level}, not evidence that meat is biologically irrelevant. The individual-level evidence still supports a
+modest effect~[2].
+
+% ============================== 5. RECOMMENDATIONS ==============================
+\section{Recommendations: Treat Early-Onset CRC as the Signal, Not Meat Trends}
+
+\begin{enumerate}[leftmargin=16pt, itemsep=2pt]
+  \item \textbf{Make early-onset CRC a distinct surveillance and screening priority.} The 35\% rise in ages 20--49 is
+        the clearest actionable signal in the data. Support screening initiation at age 45~[8], provider reminders,
+        and public awareness, and monitor stage at diagnosis. The share of cases before age 55 rose from 11\% in 1995
+        to 20\% in 2019~[1].
+  \item \textbf{Invest in obesity and smoking prevention.} Obesity is the strongest predictor in our model (29\% of
+        predictive importance, versus less than 1\% for red meat), and both obesity and smoking have clear positive
+        associations in the linear model. These are the levers most likely to affect the generations now entering
+        the screening-age window.
+  \item \textbf{Close the state dietary and screening surveillance gap.} National disappearance data cannot support
+        state targeting. Add state-level diet and screening items, or use small-area estimates from NHANES and
+        BRFSS, before making claims about which states' diets are driving burden.
+  \item \textbf{Use the model for triage, not causal claims.} The XGBoost model can rank states for technical
+        assistance and screening outreach, but it should be validated with local stage, screening, and
+        endoscopy-capacity data before resources are moved.
+  \item \textbf{Do not cut hospital capacity based on these trends.} Hospital density was flat per capita and weakly
+        related to CRC changes. Capacity planning should follow local endoscopy demand and screening uptake.
+\end{enumerate}
+
+\subsection{Limitations and what would change our mind}
+The design is ecological: we cannot link individual diet to individual cancer. Meat exposure is national, so it is
+collinear with year and cannot be identified separately in a state-year model. The HCUP panel covers 36 states and is
+unbalanced; BRFSS measures are self-reported and changed weighting in 2011; 2020 is an anomalous diagnostic year. We
+lack state-level screening uptake, family history, inflammatory bowel disease, alcohol, and processed-meat
+subtypes~[3], all relevant confounders or effect modifiers. A state-level dietary intake series, an
+age-period-cohort model, or a linked NHANES--registry analysis could change the magnitude of the meat association.
+What is unlikely to change is the central descriptive finding: overall CRC is falling, early-onset CRC is rising, and
+national meat availability is not tracking either one closely.
+
+\subsection{Conclusion}
+The question is not whether meat matters biologically; it likely does, modestly. The question is whether national
+meat trends are a useful decision signal for CRC prevention. They are not. The actionable signal is the generational
+shift in CRC risk, and the most useful near-term levers are screening access and metabolic risk-factor prevention.
+
+% ============================== REFERENCES ==============================
+\section*{References}
+{\footnotesize
+\begin{enumerate}[label={[\arabic*]}, leftmargin=18pt, itemsep=0pt]
+  \item Siegel RL, Wagle NS, Cercek A, Smith RA, Jemal A. Colorectal cancer statistics, 2023. \emph{CA Cancer J Clin.}
+        2023;73(3):233--254. doi:10.3322/caac.21772.
+  \item Bouvard V, Loomis D, Guyton KZ, et al. Carcinogenicity of consumption of red and processed meat.
+        \emph{Lancet Oncol.} 2015;16(16):1599--1600. doi:10.1016/S1470-2045(15)00444-1.
+  \item Zeng L, Ruan M, Liu J, et al. Trends in processed meat, unprocessed red meat, poultry, and fish consumption in
+        the United States, 1999--2016. \emph{J Acad Nutr Diet.} 2019;119(7):1085--1098.e12.
+        doi:10.1016/j.jand.2019.04.004.
+  \item Centers for Disease Control and Prevention. United States and Puerto Rico Cancer Statistics, 1999--2022
+        Incidence. CDC WONDER. \url{https://wonder.cdc.gov/cancer-v2022.html}. Accessed October 28, 2026.
+  \item U.S. Department of Agriculture, Economic Research Service. Food Availability (Per Capita) Data System.
+        \url{https://ers.usda.gov/data-products/food-availability-per-capita-data-system}. Accessed October 28, 2026.
+  \item Agency for Healthcare Research and Quality. HCUP State Inpatient Databases (SID) File Composition Number of
+        Hospitals by Year. \url{https://hcup-us.ahrq.gov/db/state/siddist/siddist_hospital.jsp}. Accessed October 28,
+        2026.
+  \item Centers for Disease Control and Prevention. Behavioral Risk Factor Surveillance System (BRFSS) Prevalence
+        Data. \url{https://data.cdc.gov/}. Accessed October 28, 2026.
+  \item U.S. Preventive Services Task Force. Screening for colorectal cancer: US Preventive Services Task Force
+        recommendation statement. \emph{JAMA.} 2021;325(19):1965--1977. doi:10.1001/jama.2021.6238.
+  \item Siegel RL, Fedewa SA, Anderson WF, et al. Colorectal cancer incidence patterns in the United States,
+        1974--2013. \emph{J Natl Cancer Inst.} 2017;109(8):djw322. doi:10.1093/jnci/djw322.
+\end{enumerate}
+\textbf{Data and code.} Everything rebuilds from raw data with \texttt{final\_project/run\_all.sh}; all quoted numbers
+are generated in \texttt{results/key\_numbers.md}.\par}
+
+\end{document}

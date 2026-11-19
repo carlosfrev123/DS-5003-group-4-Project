@@ -1,0 +1,16 @@
+model,validation,r2,mae,n,sample,spec,states
+XGBoost (tuned),5-fold GroupKFold (by state),0.5054,1.0421,1061,All states,Full feature set,51
+XGBoost (tuned),Temporal holdout 2017-2019,0.4687,1.029,153,All states,Full feature set,51
+XGBoost (tuned),Temporal holdout 2017-2020,0.3888,1.0728,204,All states,Full feature set,51
+XGBoost (tuned),5-fold GroupKFold (by state),0.5016,1.0441,1061,All states,Without meat availability,51
+XGBoost (tuned),Temporal holdout 2017-2019,0.4533,1.0454,153,All states,Without meat availability,51
+XGBoost (tuned),Temporal holdout 2017-2020,0.3785,1.0864,204,All states,Without meat availability,51
+XGBoost (tuned),5-fold GroupKFold (by state),0.4802,1.0798,1061,All states,Without state baseline rate,51
+XGBoost (tuned),Temporal holdout 2017-2019,0.4101,1.1037,153,All states,Without state baseline rate,51
+XGBoost (tuned),Temporal holdout 2017-2020,0.3435,1.1265,204,All states,Without state baseline rate,51
+XGBoost (tuned),5-fold GroupKFold (by state),0.5687,1.0417,567,HCUP SID states only,Full feature set,36
+XGBoost (tuned),Temporal holdout 2017-2019,0.368,1.219,98,HCUP SID states only,Full feature set,36
+XGBoost (tuned),Temporal holdout 2017-2020,0.3364,1.1905,133,HCUP SID states only,Full feature set,36
+XGBoost (tuned),5-fold GroupKFold (by state),0.5632,1.0587,567,HCUP SID states only,Full feature set + hospitals per 100k,36
+XGBoost (tuned),Temporal holdout 2017-2019,0.3915,1.1883,98,HCUP SID states only,Full feature set + hospitals per 100k,36
+XGBoost (tuned),Temporal holdout 2017-2020,0.3498,1.1718,133,HCUP SID states only,Full feature set + hospitals per 100k,36

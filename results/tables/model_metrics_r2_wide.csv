@@ -1,0 +1,7 @@
+model,5-fold GroupKFold (by state),Temporal holdout 2017-2019,Temporal holdout 2017-2020,Temporal holdout 2020
+Linear regression (OLS),0.5,0.29,0.085,-0.078
+Ridge regression,0.502,0.317,0.123,-0.072
+GAM (penalized splines),0.477,0.41,0.333,0.102
+Random forest,0.477,0.444,0.345,0.115
+Histogram gradient boosting,0.483,0.475,0.388,0.276
+XGBoost (tuned),0.505,0.469,0.389,0.273

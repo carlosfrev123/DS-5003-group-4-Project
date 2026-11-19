@@ -1,211 +1,141 @@
-# DS 5003 Group 4 — Meat, Hospitals, and Colorectal Cancer
+# Meat, Hospitals, and Colorectal Cancer in the U.S., 1999–2020
 
-This repository reproduces the group's analysis of U.S. red meat availability, hospital capacity, and colorectal cancer (CRC) incidence from 1999 to 2020.
+DS 5003 · Healthcare Data Science · Group project — reproducible analysis package
 
-The project has two goals:
+**Research question.** How did U.S. red meat availability and colorectal cancer (CRC) incidence change together from 1999 to 2020? Can state-level factors predict the rising rate of **early-onset CRC (ages 20–49)**, and do meat availability or hospital supply add predictive value?
 
-1. **Describe** how CRC incidence and meat availability changed over time, overall and by age.
-2. **Predict** state-level early-onset CRC (ages 20–49) from meat availability, hospital supply, and behavioral risk factors, using a transparent machine-learning workflow.
-
-All analysis code, cleaned data, and executed notebooks are included. The raw inputs are preserved in `original_datasets/` and are never modified by the code.
+**Target audience.** Director, Division of Cancer Prevention and Control, CDC.
 
 ---
 
-## 1. Repository layout
+## Quick start (about 3 minutes)
 
-```text
+```bash
+# 1. From this folder, create an environment (any Python 3.10–3.12)
+python3 -m venv .venv
+source .venv/bin/activate              # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+
+# 2. Rebuild everything from the raw data
+bash run_all.sh                        # or: bash run_all.sh --no-notebooks
+```
+
+Already using conda? `conda activate <env>` and `pip install -r requirements.txt` work the same way.
+On macOS, if `import xgboost` fails with a `libomp` error, run `brew install libomp`.
+
+**Optional:** Ghostscript (`brew install ghostscript`) re-extracts the HCUP PDF text from the raw PDFs. Without it, the pipeline uses the included copies in `data/interim/hcup_text/` (identical output).
+
+### Or run step by step
+
+| Step | Command | Reads | Writes |
+|---|---|---|---|
+| 1. Clean and merge data | `python src/data_prep.py` | `data/raw/` | `data/processed/` (panel, tidy CSVs, data dictionary) |
+| 2. Fit and validate models | `python src/models.py` | `data/processed/` | `results/tables/` |
+| 3. Make figures | `python src/figures.py` | `data/processed/`, `results/tables/` | `results/figures/` |
+| 4. Collect report numbers | `python src/summarize.py` | everything above | `results/key_numbers.md`, `.json` |
+| 5. Notebooks (narrative) | open `notebooks/01…05` in Jupyter, run top to bottom | same as above | displays results |
+
+Run steps 1–4 in order; the notebooks need step 1 to have run, and notebooks 04–05 also read the step 2 tables.
+
+---
+
+## Folder layout
+
+```
 DS-5003-group-4-Project/
-├── README.md                     # this file
-├── requirements.txt              # Python packages
-├── notebooks/
-│   ├── 01_data_cleaning.ipynb    # raw data → cleaned analysis panel
+├── README.md                 ← you are here
+├── requirements.txt
+├── run_all.sh                ← one command rebuilds everything
+├── data/
+│   ├── README.md             ← sources, provenance, caveats
+│   ├── raw/                  ← original downloads (read-only) + SHA256SUMS.txt
+│   ├── interim/hcup_text/    ← text extracted from HCUP PDFs
+│   └── processed/            ← analysis panel + tidy CSVs + data_dictionary.csv
+├── src/                      ← all logic lives here (single source of truth)
+│   ├── config.py             ← paths, outcome, feature list, validation splits
+│   ├── data_prep.py          ← step 1
+│   ├── models.py             ← step 2: 6 models, validation, importance, ablations
+│   ├── figures.py            ← step 3
+│   └── summarize.py          ← step 4
+├── notebooks/                ← narrative walkthroughs that call src/
+│   ├── 01_data_cleaning.ipynb
 │   ├── 02_exploratory_analysis.ipynb
-│   └── 03_modeling.ipynb
-├── src/
-│   ├── data_prep.py              # cleaning/parsing functions + CLI
-│   ├── model.py                  # Ridge / Random Forest / HistGradientBoosting
-│   ├── make_figures.py           # Figures 1–4
-│   ├── run_all.sh                # scripts end-to-end (Bash)
-│   └── render_report.sh          # optional HTML → PDF report
-├── outputs/
-│   ├── cleaned/                  # tidy CSVs used by notebooks and figures
-│   └── interim/hcup_text/        # text extracted from the HCUP PDFs
-├── original_datasets/            # untouched raw inputs + SHA256SUMS.txt
-├── DATA/                         # original project files (not used by pipeline)
-├── OTHER/                        # earlier exports (not used by pipeline)
-├── SOURCES/                      # background papers (not used by pipeline)
+│   ├── 03_modeling.ipynb     ← 6-model comparison, importance, ablations
+│   ├── 04_gam_model.ipynb    ← GAM deep-dive (adapted from Paul)
+│   ├── 05_xgboost_model.ipynb← tuned XGBoost deep-dive (adapted from Paul)
+│   └── 06_linear_regression_model.ipynb ← OLS deep-dive + coefficients (adapted from Michael)
+├── results/
+│   ├── key_numbers.md        ← START HERE when writing the report
+│   ├── tables/               ← metrics, predictions, importance, ablations
+│   └── figures/              ← fig1–fig7 (300 dpi PNG)
+├── references/               ← background papers cited in the report
+├── latex/                    ← final report: report.tex + figures/ (upload to Overleaf)
+├── original_datasets/, SOURCES/, OTHER/   ← earlier project files (not used by the pipeline)
 └── Instructions.pdf
 ```
 
-`figures/` is created automatically when you run `src/make_figures.py` or notebook 03/02. The optional `report/` folder (HTML + PDF) is not required to reproduce the figures or models.
+`data/` also keeps the group's earlier spreadsheets (e.g. `Meat-Statistics.xlsx`, `analysis_merged.csv`); the pipeline reads only `data/raw/`.
+
+**Report.** `latex/report.tex` is the 6-page final report. Its figures are copies of `results/figures/fig1`–`fig4` and `fig6`. If you rebuild the pipeline, refresh them with
+`cp results/figures/fig{1_national_trends,2_age_specific,3_states_hospitals,4_model,6_ablation}.png latex/figures/`
+and copy any changed numbers from `results/key_numbers.md`.
 
 ---
 
-## 2. Requirements
+## Writing the report: where to find each result
 
-- **Python 3.10+** (tested with 3.11)
-- Packages in `requirements.txt`:
-  - `pandas`, `numpy`, `scikit-learn`, `matplotlib`
-  - `jupyterlab`, `nbformat`, `nbconvert` for notebooks
-- **Ghostscript** (`gs`) only if you need to re-extract text from the HCUP PDFs.
-- **Google Chrome or Chromium** only if you want to rebuild the optional PDF report.
-
-No internet connection is required for the analysis: all data are in the repository.
-
-### Install
-
-```bash
-# from the repository root
-python3 -m venv .venv
-source .venv/bin/activate          # Windows: .venv\Scripts\activate
-python -m pip install --upgrade pip
-pip install -r requirements.txt
-```
-
-On Windows, use `python` instead of `python3` if that is how Python is installed.
-
----
-
-## 3. Quick start: run the scripts
-
-Clone the repository and enter it:
-
-```bash
-git clone https://github.com/carlosfrev123/DS-5003-group-4-Project.git
-cd DS-5003-group-4-Project
-```
-
-Then run the scripts from the repository root:
-
-```bash
-python3 src/data_prep.py      # rebuild outputs/cleaned/*.csv from original_datasets/
-python3 src/model.py          # fit models, write metrics/predictions/importance
-python3 src/make_figures.py   # write figures/fig1..fig4
-```
-
-Or run the whole pipeline:
-
-```bash
-bash src/run_all.sh
-# if your interpreter is `python` rather than `python3`:
-PYTHON=python bash src/run_all.sh
-```
-
-`run_all.sh` runs cleaning, modeling, and figures. It runs the PDF step only if `report/report.html` exists; otherwise it prints a skip message and exits successfully.
-
-### What each script writes
-
-| Script | Output |
-|---|---|
-| `src/data_prep.py` | `outputs/cleaned/*.csv`, `outputs/cleaned/data_dictionary.csv`, `outputs/cleaned/state_early_change_ranking.csv` |
-| `src/model.py` | `outputs/cleaned/model_metrics.csv`, `model_test_predictions.csv`, `model_permutation_importance.csv`, `model_permutation_importance_full.csv` |
-| `src/make_figures.py` | `figures/fig1_national_trends.png`, `fig2_age_specific.png`, `fig3_states_hospitals.png`, `fig4_model.png` |
-
-`make_figures.py` depends on the model outputs, so run `model.py` before `make_figures.py` (unless those CSVs are already present).
-
----
-
-## 4. Quick start: run the notebooks
-
-```bash
-jupyter lab
-```
-
-Open the notebooks in this order:
-
-1. **`01_data_cleaning.ipynb`** — parses the raw CDC WONDER XML, USDA, HCUP, and BRFSS files, builds `outputs/cleaned/analysis_panel_1999_2020.csv`, and runs validation checks.
-   - Requires `original_datasets/` and `outputs/interim/hcup_text/`.
-   - You can skip this notebook if `outputs/cleaned/` is already present and you only want figures/models.
-2. **`03_modeling.ipynb`** — fits Ridge, Random Forest, and Histogram Gradient Boosting; evaluates GroupKFold and temporal holdouts; writes model metrics and Figure 4.
-3. **`02_exploratory_analysis.ipynb`** — produces Figures 1–3 (national trends, age bands, state changes, hospital supply).
-
-The notebooks include a setup cell that finds the repository root automatically, so they work whether Jupyter starts in the repository root or in `notebooks/`. Run cells top-to-bottom.
-
-If you re-run notebook 01, it overwrites the tracked files in `outputs/cleaned/` with the same deterministic outputs.
-
----
-
-## 5. Optional: rebuild the PDF report
-
-The report source is not required for the figures/models. If `report/report.html` and `report/assets/` are present:
-
-```bash
-bash src/render_report.sh
-```
-
-The script auto-detects Chrome on macOS, Linux, and Windows (Git Bash/WSL), or uses `CHROME_BIN`:
-
-```bash
-CHROME_BIN="/path/to/chrome" bash src/render_report.sh
-```
-
-It writes `report/Meat_Hospitals_Colorectal_Cancer_Report.pdf` and prints the page count. The report is designed for 6 pages.
-
----
-
-## 6. Data and provenance
-
-| Input | Location | Notes |
+| Report section | Figure | Table / file |
 |---|---|---|
-| CDC WONDER U.S. Cancer Statistics (D205) | `original_datasets/CDC_cancer/*.xml` | State-year CRC counts, populations, crude and age-adjusted rates, ages 20–49, national age bands |
-| USDA ERS meat availability | `original_datasets/USDA_meat/mtpcc.csv` | National per capita red meat/poultry availability, carcass weight |
-| HCUP SID hospital counts | `original_datasets/HCUP_SID/raw/` | HTML tables 1997–2010 + annual PDFs 2011–2020 |
-| CDC BRFSS | `original_datasets/CDC_BRFSS/*.json` | State smoking, obesity, uninsurance |
-| Census region | derived in `src/data_prep.py` | 50 states + DC |
+| National trends: overall CRC down, early-onset up, meat roughly flat | `fig1_national_trends.png` | `key_numbers.md` §1 |
+| Age pattern | `fig2_age_specific.png` | `data/processed/crc_national_ageband_1999_2020.csv` |
+| States and hospital supply | `fig3_states_hospitals.png` | `data/processed/state_early_change_ranking.csv`, `key_numbers.md` §2–3 |
+| Model results (primary model) | `fig4_model.png` | `results/tables/model_metrics.csv`, `importance_groupcv.csv` |
+| Model comparison (6 models) | `fig5_model_comparison.png` | `results/tables/model_metrics_r2_wide.csv` |
+| Does meat or hospital supply add value? | `fig6_ablation.png` | `results/tables/ablation_results.csv` |
+| GAM response curves (supplementary) | `fig7_gam_responses.png` | `results/tables/gam_response_curves.csv` |
 
-See `original_datasets/README.md` for file-level provenance and `original_datasets/SHA256SUMS.txt` for checksums.
+### Headline results (from `results/key_numbers.md`)
 
-If you need to regenerate the HCUP PDF text:
-
-```bash
-mkdir -p outputs/interim/hcup_text
-for y in 2011 2012 2013 2014 2015 2016 2017 2018 2019 2020; do
-  gs -q -sDEVICE=txtwrite -dTextFormat=3 \
-     -o "outputs/interim/hcup_text/$y.txt" \
-     "original_datasets/HCUP_SID/raw/$y.pdf"
-done
-```
+- Age-adjusted CRC fell **40%** (56.0 → 33.8 per 100,000, 1999–2020). Early-onset CRC (20–49) rose **35%** (9.6 → 12.9), and rose in **48 of 51** states.
+- Red meat availability fell only **9%** (165.9 → 151.2 lb/person/yr); poultry rose 21%.
+- All six models explain about half of the variation in early-onset CRC across states they have not seen (R² 0.48–0.51). The primary model, **tuned XGBoost**, reaches R² **0.51** on unseen states, **0.47** forecasting 2017–2019, and **0.27** in 2020 (pandemic year).
+- **Obesity**, the state's **baseline rate**, and the **year trend** carry about 80% of the predictive signal. **Red meat availability adds roughly nothing**: removing both meat variables lowers R² by at most 0.015.
+- **Hospital supply** is nearly flat within states (median −5%). Its changes are unrelated to changes in early-onset CRC (ρ = 0.22, p = 0.22). Adding it to the model changes R² by at most 0.024.
 
 ---
 
-## 7. Troubleshooting
+## Methods summary
 
-| Symptom | Fix |
-|---|---|
-| `ModuleNotFoundError: No module named 'src'` | Run the notebook/script from the repository root, or let the notebook setup cell find the root. The setup cell searches upward for `src/data_prep.py`. |
-| `FileNotFoundError: outputs/cleaned/analysis_panel_1999_2020.csv` | Run `python3 src/data_prep.py` or notebook 01 first; or restore the tracked `outputs/cleaned/` files. |
-| `FileNotFoundError: .../outputs/interim/hcup_text/2011.txt` | Re-extract the HCUP PDFs with the Ghostscript loop above, or restore `outputs/interim/`. |
-| `FileNotFoundError: outputs/cleaned/model_permutation_importance_full.csv` | Run `python3 src/model.py` before `src/make_figures.py`. |
-| `jupyter: command not found` | `pip install jupyterlab` inside the activated environment. |
-| `MPLCONFIGDIR` or font-cache warnings | The scripts use the system temp directory automatically. If needed: `export MPLCONFIGDIR=$(python3 -c "import tempfile;print(tempfile.gettempdir())")/mpl`. |
-| `Chrome not found` | The report step is optional. Set `CHROME_BIN` to your Chrome/Chromium executable, or skip it. |
-| `bash: command not found` on Windows | Use Git Bash or WSL, or run the three Python commands manually. |
-| `python3: command not found` on Windows | Use `python` (and `py -3`) instead. |
-| PDF has missing figures | Run `src/make_figures.py` first; `report/assets/` must contain the four PNGs. |
+- **Unit of analysis:** state-year (50 states + DC). Models use 2000–2020 (1,061 rows).
+- **Outcome:** crude CRC incidence per 100,000 among adults aged 20–49.
+- **Features:** year, state baseline rate, red meat and poultry availability (national), adult smoking, obesity, uninsured (BRFSS), log population, Census region.
+- **Models:** OLS linear regression, Ridge, GAM (penalized cubic splines), random forest, histogram gradient boosting, tuned XGBoost.
+- **Validation:** 5-fold GroupKFold by state (unseen states), plus temporal holdouts: train ≤2016 → test 2017–2019; train ≤2019 → test 2020; train ≤2016 → test 2017–2020.
+- **Preprocessing:** imputation, scaling, and splines are fit inside each training fold. XGBoost hyperparameters are tuned with nested CV, using training data only.
+- **Primary model rule:** best mean R² across GroupKFold and the 2017–2019 holdout. 2020 is excluded from the rule because of pandemic disruption.
+- **Interpretation:** out-of-sample permutation importance on held-out states, plus with/without ablations for meat, baseline, and hospitals.
 
----
+## Changes from the earlier analysis (previous version of this repo)
 
-## 8. Notes for AI agents
+1. **Leakage fix.** The baseline feature equals the outcome in each state's first year, so that row is now excluded. Cross-state R² went from about 0.53 to about 0.50; the earlier figure was slightly optimistic.
+2. **One metric table.** The old Figure 4b showed R² = 0.35 for a 2017–2020 holdout that wasn't in the metrics table. Every R² now comes from `model_metrics.csv`, which includes that design.
+3. **Honest importance.** Importance used to be computed in-sample on a model trained on all data. It is now computed out-of-sample on held-out states.
+4. **Hospitals tested.** Hospital supply was in the research question but not in any model. It is now tested with correlations and a model ablation on the 36 states with HCUP data.
+5. **Paul's GAM and XGBoost and Michael's OLS** are built into the same pipeline, so all six models share data, features, and validation designs. On the corrected panel, OLS scores R² 0.50 on unseen states (0.535 in the original notebook, which still had the baseline leak) and 0.29 for 2017–2019. Its state-clustered coefficients are in `results/tables/ols_coefficients.csv`.
+6. **HCUP PDF extraction is reproducible** from the raw PDFs (Ghostscript), with output identical to the earlier text files.
+7. **Figures** use a consistent, colorblind-checked palette, and counts are computed rather than hard-coded.
+8. **Automatic checks:** data validation runs on every build; `summarize.py` regenerates every quoted number.
 
-- **Work from the repository root.** All paths in `src/*.py` are derived from `Path(__file__).resolve().parents[1]`; do not hardcode absolute paths.
-- **Do not modify `original_datasets/`.** It is the read-only raw-data archive. Write derived files to `outputs/` and figures to `figures/`.
-- **Preferred execution order:** `src/data_prep.py` → `src/model.py` → `src/make_figures.py`.
-- **If `outputs/cleaned/` already exists**, you can skip cleaning and run `src/model.py` then `src/make_figures.py`.
-- **Determinism:** model random seeds are fixed (`random_state=42`). Figures should look identical up to Matplotlib version/font differences.
-- **Success criteria:**
-  - `outputs/cleaned/analysis_panel_1999_2020.csv` exists with 1,116 data rows.
-  - `outputs/cleaned/model_metrics.csv` has 9 rows (3 models × 3 validation schemes).
-  - `figures/` contains 4 PNG files.
-  - `figures/fig1_national_trends.png` shows overall CRC falling and early-onset CRC rising.
-- **No network calls** are made by the analysis scripts. All data are local.
-- **Do not edit notebooks' saved outputs by hand.** Re-run the notebook or the corresponding script to regenerate them.
-- **Report generation is optional.** If `report/` is absent, `run_all.sh` skips it and still succeeds.
+## Limitations
 
----
+- **Ecological design:** state-year aggregates cannot link individual diet to individual cancer.
+- **National exposure:** meat availability doesn't vary across states, so its effect can't be separated from the year trend. Its "near-zero importance" means it adds no predictive value, *not* that meat is harmless.
+- **No screening variable**, although screening is a major driver of overall CRC trends.
+- **Unbalanced HCUP panel**: 15 states never appear.
+- **2020** is pandemic-affected and reported separately.
 
-## 9. Team
+## References (background)
 
-- **Course:** DS 5003, University of Virginia School of Data Science
-- **Team:** Group 4
-- **Members:** add names here
-- **Term:** Fall 2026
+- Zeng L, et al. Trends in processed meat, unprocessed red meat, poultry, and fish consumption in the United States, 1999–2016. *J Acad Nutr Diet.* 2019. (`references/Zeng_2019_NHANES_meat_trends.pdf`)
+- Bouvard V, et al. Carcinogenicity of consumption of red and processed meat. *Lancet Oncol.* 2015;16(16):1599–1600. (`references/IARC_2015_Lancet_Oncology_red_processed_meat.zip`)
+- Data sources: see `data/README.md`.

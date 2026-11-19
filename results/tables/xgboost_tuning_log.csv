@@ -1,0 +1,9 @@
+evaluation,candidate,tuned_on,inner_mae,model
+GroupKFold fold 1,3,inner 3-fold GroupKFold,1.0309277143515907,XGBoost (tuned)
+GroupKFold fold 2,1,inner 3-fold GroupKFold,1.096282114754613,XGBoost (tuned)
+GroupKFold fold 3,0,inner 3-fold GroupKFold,1.1711714365066503,XGBoost (tuned)
+GroupKFold fold 4,2,inner 3-fold GroupKFold,0.967175941593687,XGBoost (tuned)
+GroupKFold fold 5,3,inner 3-fold GroupKFold,1.0398378291224362,XGBoost (tuned)
+Temporal holdout 2017-2019,2,"train <2013, validate 2013-2016",1.211326296750237,XGBoost (tuned)
+Temporal holdout 2020,4,"train <2016, validate 2016-2019",1.0315553033118152,XGBoost (tuned)
+Temporal holdout 2017-2020,2,"train <2013, validate 2013-2016",1.211326296750237,XGBoost (tuned)
